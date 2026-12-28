@@ -95,13 +95,18 @@ public/         # served verbatim, unprocessed
 4. **401 → refresh → retry** — on a 401, the client single-flights a call to
    `/api/auth/refresh` (concurrent 401s share one refresh, not one each),
    stores the rotated pair, and retries the original request once.
-5. **Refresh failure → logout** — if the refresh fails (expired/invalid
-   refresh token), tokens are cleared and the caller receives an `HttpError`;
-   `RequireAuth` redirects to `/login`.
+5. **Refresh refused → logout** — if the server refuses the refresh
+   (expired/invalid refresh token), tokens are cleared, the client's
+   `onSessionExpired` callback signs the store out, and the caller receives an
+   `HttpError`; `RequireAuth` redirects to `/login`. A temporary failure (no
+   connection, a 5xx or a 429) only fails that request: the session is kept and
+   the next request tries again.
 6. **Bootstrap on reload** — `main.tsx` calls `useAuthStore.bootstrap()` on
    load, which calls `/api/auth/me`. Since the in-memory access token is gone
    after a reload, this legitimately 401s once and transparently refreshes —
-   restoring the session from the persisted refresh token alone.
+   restoring the session from the persisted refresh token alone. If the server
+   can't be reached, the tokens are kept, the status becomes `unreachable`, and
+   `RequireAuth` shows a Retry button.
 
 > **Production note:** `localStorage` for the refresh token is a pragmatic
 > default for a template that must run against a mock API with zero backend

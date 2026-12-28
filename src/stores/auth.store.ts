@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { authApi } from '@/api/auth.api';
-import { HttpError } from '@/api/http.client';
+import { HttpError, isTemporaryFailure, onSessionExpired } from '@/api/http.client';
 import type { User } from '@/types/auth.types';
 import { tokenStorage } from '@/utils/token-storage.util';
 
-type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'unauthenticated';
+type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'unauthenticated' | 'unreachable';
 
 interface AuthState {
   user: User | null;
@@ -56,9 +56,16 @@ export const useAuthStore = create<AuthState>((set) => ({
       // me() 401s on the stale access token; the HTTP client refreshes and retries.
       const user = await authApi.me();
       set({ user, status: 'authenticated' });
-    } catch {
+    } catch (error) {
+      if (isTemporaryFailure(error)) {
+        // Keep the tokens: the session may still be valid once the server answers.
+        set({ user: null, status: 'unreachable' });
+        return;
+      }
       tokenStorage.clear();
       set({ user: null, status: 'unauthenticated' });
     }
   },
 }));
+
+onSessionExpired(() => useAuthStore.setState({ user: null, status: 'unauthenticated' }));
