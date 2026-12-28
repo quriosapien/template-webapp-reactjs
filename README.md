@@ -96,8 +96,9 @@ public/         # served verbatim, unprocessed
    `/api/auth/refresh` (concurrent 401s share one refresh, not one each),
    stores the rotated pair, and retries the original request once.
 5. **Refresh failure → logout** — if the refresh fails (expired/invalid
-   refresh token), tokens are cleared and the caller receives an `HttpError`;
-   `RequireAuth` redirects to `/login`.
+   refresh token), tokens are cleared, the client's `onSessionExpired` callback
+   signs the store out, and the caller receives an `HttpError`; `RequireAuth`
+   redirects to `/login`.
 6. **Bootstrap on reload** — `main.tsx` calls `useAuthStore.bootstrap()` on
    load, which calls `/api/auth/me`. Since the in-memory access token is gone
    after a reload, this legitimately 401s once and transparently refreshes —

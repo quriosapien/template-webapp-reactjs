@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { authApi } from '@/api/auth.api';
-import { HttpError } from '@/api/http.client';
+import { HttpError, onSessionExpired } from '@/api/http.client';
 import type { User } from '@/types/auth.types';
 import { tokenStorage } from '@/utils/token-storage.util';
 
@@ -62,3 +62,5 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 }));
+
+onSessionExpired(() => useAuthStore.setState({ user: null, status: 'unauthenticated' }));
